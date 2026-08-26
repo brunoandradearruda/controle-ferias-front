@@ -107,28 +107,49 @@ export function FormularioFerias() {
     return dataCalculada.toLocaleDateString('pt-BR');
   };
 
+  // =====================================================================
+  // CÁLCULO VISUAL ESTATUTÁRIO CORRIGIDO (Matemática Absoluta)
+  // =====================================================================
   const calcularJanelasEstatutarias = (periodo: any, servidor: any) => {
-    if (!periodo || !servidor || !servidor.dataAdmissao) return null;
-
-    const dataLimpa = servidor.dataAdmissao.substring(0, 10);
-    const [anoAdm, mesAdm, diaAdm] = dataLimpa.split('-').map(Number);
-
-    let anoBase = periodo.anoReferencia;
-    if (!anoBase && periodo.referencia && typeof periodo.referencia === 'string') {
-      const partes = periodo.referencia.split('/');
-      if (partes.length === 2) anoBase = parseInt(partes[1], 10);
-    }
-    
-    if (!anoBase) return null;
-
-    const inicioConc = new Date(anoBase, mesAdm - 1, diaAdm);
-    const fimConc = new Date(anoBase + 2, mesAdm - 1, diaAdm - 1);
+    if (!periodo) return null;
 
     const formatarData = (d: Date) => {
       return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
     };
 
-    return { concInicio: formatarData(inicioConc), concFim: formatarData(fimConc) };
+    // 1. Usando a dataFim do Período (Método Blindado)
+    if (periodo.dataFim) {
+      const dataLimpa = periodo.dataFim.substring(0, 10);
+      const [ano, mes, dia] = dataLimpa.split('-').map(Number);
+      
+      // O período concessivo começa 1 dia após o término da aquisição
+      const inicioConc = new Date(ano, mes - 1, dia + 1);
+      
+      // O limite para gozo é de 24 meses exatos após o fim da aquisição (Art. 79)
+      const fimConc = new Date(ano + 2, mes - 1, dia);
+
+      return { concInicio: formatarData(inicioConc), concFim: formatarData(fimConc) };
+    }
+
+    // 2. Fallback de Segurança
+    if (servidor && servidor.dataAdmissao) {
+      const dataLimpa = servidor.dataAdmissao.substring(0, 10);
+      const [anoAdm, mesAdm, diaAdm] = dataLimpa.split('-').map(Number);
+
+      let anoBase = periodo.anoReferencia;
+      if (!anoBase && periodo.referencia && typeof periodo.referencia === 'string') {
+        const partes = periodo.referencia.split('/');
+        if (partes.length === 2) anoBase = parseInt(partes[1], 10);
+      }
+      
+      if (anoBase) {
+        const inicioConc = new Date(anoBase, mesAdm - 1, diaAdm);
+        const fimConc = new Date(anoBase + 2, mesAdm - 1, diaAdm - 1);
+        return { concInicio: formatarData(inicioConc), concFim: formatarData(fimConc) };
+      }
+    }
+
+    return null;
   };
 
   const corrigirReferenciaEstatutaria = (p: any) => {
@@ -171,7 +192,7 @@ export function FormularioFerias() {
 
         if (data.dataInicioGozo < limiteInicioISO) {
           setError('dataInicioGozo', { type: 'manual', message: `Data não pode ser anterior a ${janelas.concInicio}` });
-          toast.error("Operação barrada: Data inferior ao início do período concessivo.");
+          toast.error(`Operação barrada: O direito a estas férias só nasce em ${janelas.concInicio}.`);
           return; 
         }
 
@@ -393,7 +414,7 @@ export function FormularioFerias() {
                     <label className="block text-sm font-bold text-slate-700 mb-1.5">Data de Início do Gozo</label>
                     <input 
                       type="date" 
-                      max="9999-12-31" /* <=== TRAVA DE 4 DÍGITOS NO NAVEGADOR */
+                      max="9999-12-31" 
                       disabled={modalidadeSelecionada === 'INDENIZACAO'}
                       {...register('dataInicioGozo')}
                       className={`w-full border rounded-lg py-2.5 px-3 focus:ring-4 outline-none transition-all duration-200 text-slate-800 font-medium text-sm ${modalidadeSelecionada === 'INDENIZACAO' ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : (isRetroativoAtivo ? 'bg-amber-50 border-amber-300 focus:ring-amber-500/20 focus:border-amber-500' : 'bg-slate-50 border-slate-300 focus:ring-[#005aa9]/20 focus:border-[#005aa9] hover:bg-white')}`}
