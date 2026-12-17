@@ -102,25 +102,44 @@ export function TabelaFerias() {
   // ========================================================================
   // AÇÕES COM FEEDBACK VISUAL (TOAST)
   // ========================================================================
+
+// ========================================================================
+  // AÇÕES COM FEEDBACK VISUAL (TOAST) E ATUALIZAÇÃO INSTANTÂNEA
+  // ========================================================================
+  
   const aprovarPedido = async (id: number) => {
     if (!window.confirm("Tem certeza que deseja APROVAR estas férias?")) return;
     const toastId = toast.loading("Aprovando solicitação...");
+    
     try { 
-      await api.put(`/solicitacoes/${id}/aprovar`); 
+      // 👉 1. Rota corrigida para bater no PeriodoAquisitivoController
+      await api.put(`/periodos/solicitacoes/${id}/aprovar`); 
+      
+      // 👉 2. Mágica Visual: Atualiza a linha da tabela instantaneamente sem dar Refresh!
+      setSolicitacoes(prev => 
+        prev.map(sol => sol.id === id ? { ...sol, status: 'APROVADA' } : sol)
+      );
+
       toast.success("Férias aprovadas com sucesso!", { id: toastId });
-      buscarHistoricoGeral(); 
     } catch (error) { 
       toast.error("Erro ao aprovar a solicitação.", { id: toastId }); 
     }
   };
 
   const rejeitarPedido = async (id: number) => {
-    if (!window.confirm("Tem certeza que deseja REJEITAR? O saldo será devolvido.")) return;
+    if (!window.confirm("Tem certeza que deseja REJEITAR? O saldo será devolvido ao servidor.")) return;
     const toastId = toast.loading("Rejeitando solicitação...");
+    
     try { 
-      await api.put(`/solicitacoes/${id}/rejeitar`); 
+      // 👉 1. Rota corrigida
+      await api.put(`/periodos/solicitacoes/${id}/rejeitar`); 
+      
+      // 👉 2. Mágica Visual instantânea
+      setSolicitacoes(prev => 
+        prev.map(sol => sol.id === id ? { ...sol, status: 'REJEITADA' } : sol)
+      );
+
       toast.success("Solicitação rejeitada. Saldo devolvido.", { id: toastId });
-      buscarHistoricoGeral(); 
     } catch (error) { 
       toast.error("Erro ao rejeitar a solicitação.", { id: toastId }); 
     }
@@ -130,15 +149,20 @@ export function TabelaFerias() {
     const confirmacao = window.prompt("⚠️ INTERRUPÇÃO (Art. 81)\nDigite 'CONFIRMAR' se houver calamidade ou necessidade:");
     if (confirmacao !== 'CONFIRMAR') return;
     const toastId = toast.loading("Registrando interrupção...");
+    
     try { 
-      await api.put(`/solicitacoes/${id}/interromper`); 
+      // Se formos implementar a interrupção depois, a rota também precisará do /periodos/
+      await api.put(`/periodos/solicitacoes/${id}/interromper`); 
+      
+      setSolicitacoes(prev => 
+        prev.map(sol => sol.id === id ? { ...sol, status: 'INTERROMPIDA' } : sol)
+      );
+
       toast.success("Férias interrompidas com sucesso.", { id: toastId }); 
-      buscarHistoricoGeral(); 
     } catch (error) { 
-      toast.error("Erro ao interromper as férias.", { id: toastId }); 
+      toast.error("Erro ao interromper as férias (Verifique se o backend tem esta rota).", { id: toastId }); 
     }
   };
-
   const calcularDataExata = (dataString: string, diasSomar: number = 0) => {
     if (!dataString) return '';
     const [ano, mes, dia] = dataString.split('-').map(Number);
